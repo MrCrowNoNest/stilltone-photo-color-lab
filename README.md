@@ -25,3 +25,6 @@ The current prototype processes the selected image in the browser and does not s
 
 ## License
 The application code is released under the MIT License. Model weights and third-party dependencies, when added, may have separate licenses.
+
+
+Deployment setup: GitHub Pages is enabled by the repository workflow.
