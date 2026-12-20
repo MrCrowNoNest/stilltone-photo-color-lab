@@ -4,7 +4,7 @@
  * The selected photograph remains in the browser.
  */
 (()=>{"use strict";
-const MODEL_URL="https://github.com/clibdev/colorization/releases/download/1.0.0/colorization-eccv-16.onnx";
+const MODEL_URL="https://api.github.com/repos/clibdev/colorization/releases/assets/193124300";
 const ORT_VERSION="1.20.1",ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/ort.min.js",WASM_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/";
 const SIDE=256;
 let ortPromise=null,sessionPromise=null;
@@ -14,7 +14,7 @@ async function getSession(status){
  if(!sessionPromise)sessionPromise=(async()=>{
   const ort=await loadOrt();ort.env.wasm.wasmPaths=WASM_URL;ort.env.wasm.numThreads=1;
   status?.("Downloading Zhang ECCV16 model (about 129 MB)…");
-  const response=await fetch(MODEL_URL);if(!response.ok)throw Error("Model download failed ("+response.status+").");
+  const response=await fetch(MODEL_URL,{headers:{Accept:"application/octet-stream"}});if(!response.ok)throw Error("Model download failed ("+response.status+").");
   const total=Number(response.headers.get("content-length"))||128964624;let bytes;
   if(response.body?.getReader){const reader=response.body.getReader(),chunks=[];let loaded=0;while(true){const part=await reader.read();if(part.done)break;chunks.push(part.value);loaded+=part.value.length;status?.("Downloading Zhang model… "+Math.round(loaded/total*100)+"%")}bytes=new Uint8Array(loaded);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length}}
   else bytes=new Uint8Array(await response.arrayBuffer());
@@ -47,7 +47,7 @@ async function colorize(source,status){
  const inputCanvas=document.createElement("canvas");inputCanvas.width=inputCanvas.height=SIDE;
  const ictx=inputCanvas.getContext("2d",{willReadFrequently:true});ictx.drawImage(source,0,0,SIDE,SIDE);
  const px=ictx.getImageData(0,0,SIDE,SIDE).data,L=new Float32Array(SIDE*SIDE);
- for(let i=0;i<L.length;i++)L[i]=rgbToLab(px[i*4],px[i*4+1],px[i*4+2])[0];
+ for(let i=0;i<L.length;i++)L[i]=(rgbToLab(px[i*4],px[i*4+1],px[i*4+2])[0]-50)/100;
  status?.("Predicting color with Zhang ECCV16…");
  const tensor=new window.ort.Tensor("float32",L,[1,1,SIDE,SIDE]);
  const result=await sess.run({input:tensor}),out=result.output;
