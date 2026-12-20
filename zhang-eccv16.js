@@ -53,6 +53,14 @@ async function colorize(source,status){
  const result=await sess.run({input:tensor}),out=result.output;
  if(!out?.data||out.data.length!==2*SIDE*SIDE)throw Error("Unexpected Zhang model output tensor.");
  const ab=out.data,plane=SIDE*SIDE;
+ // Partially neutralize ECCV16's frame-wide warm bias, then gently expand local chroma.
+ const rawA=ab.subarray(0,plane),rawB=ab.subarray(plane);
+ const rawStats={a:measure(rawA),b:measure(rawB)};
+ const biasA=rawStats.a.mean,biasB=rawStats.b.mean;
+ const BALANCE=0.75,CHROMA=1.25;
+ const correctedA=new Float32Array(plane),correctedB=new Float32Array(plane);
+ for(let i=0;i<plane;i++){correctedA[i]=(rawA[i]-biasA*BALANCE)*CHROMA;correctedB[i]=(rawB[i]-biasB*BALANCE)*CHROMA;}
+ const correctedStats={a:measure(correctedA),b:measure(correctedB)};
  const full=document.createElement("canvas");full.width=w;full.height=h;
  const ctx=full.getContext("2d",{willReadFrequently:true});ctx.drawImage(source,0,0,w,h);
  const image=ctx.getImageData(0,0,w,h),d=image.data;
@@ -60,14 +68,13 @@ async function colorize(source,status){
   const sy=(y+.5)*SIDE/h-.5;
   for(let x=0;x<w;x++){
    const sx=(x+.5)*SIDE/w-.5,i=(y*w+x)*4,Lfull=rgbToLab(d[i],d[i+1],d[i+2])[0];
-   const a=sample(ab,plane,sx,sy,0),b=sample(ab,plane,sx,sy,1),rgb=labToRgb(Lfull,a,b);
+   const a=sample(correctedA,plane,sx,sy,0),b=sample(correctedB,plane,sx,sy,0),rgb=labToRgb(Lfull,a,b);
    for(let k=0;k<3;k++){const v=clamp(rgb[k],0,1),enc=v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055;d[i+k]=Math.round(255*clamp(enc,0,1))}
   }
   if(y%32===31){status?.("Rebuilding full-resolution photo… "+Math.round((y+1)/h*100)+"%");await new Promise(requestAnimationFrame)}
  }
  ctx.putImageData(image,0,0);
- const a=ab.subarray(0,plane),b=ab.subarray(plane);
- full.zhangStats={a:measure(a),b:measure(b),inputName:sess.inputNames[0],outputName:sess.outputNames[0],outputShape:out.dims};
+ full.zhangStats={a:rawStats.a,b:rawStats.b,corrected:correctedStats,correction:{globalBiasRemoval:BALANCE,chromaBoost:CHROMA,biasA:+biasA.toFixed(2),biasB:+biasB.toFixed(2)},inputName:sess.inputNames[0],outputName:sess.outputNames[0],outputShape:out.dims};
  return full;
 }
 window.StilltoneZhang={colorize};
