@@ -4,7 +4,7 @@
  * The selected photograph remains in the browser.
  */
 (()=>{"use strict";
-const MODEL_URL="https://api.github.com/repos/clibdev/colorization/releases/assets/193124300";
+const MODEL_URL="https://github.com/clibdev/colorization/releases/download/1.0.0/colorization-eccv-16.onnx";
 const ORT_VERSION="1.20.1",ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/ort.min.js",WASM_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/";
 const SIDE=256;
 let ortPromise=null,sessionPromise=null;
@@ -14,7 +14,7 @@ async function getSession(status){
  if(!sessionPromise)sessionPromise=(async()=>{
   const ort=await loadOrt();ort.env.wasm.wasmPaths=WASM_URL;ort.env.wasm.numThreads=1;
   status?.("Downloading Zhang ECCV16 model (about 129 MB)…");
-  const response=await fetch(MODEL_URL,{headers:{Accept:"application/octet-stream"}});if(!response.ok)throw Error("Model download failed ("+response.status+").");
+  const response=await fetch(MODEL_URL);if(!response.ok)throw Error("Model download failed ("+response.status+").");
   const total=Number(response.headers.get("content-length"))||128964624;let bytes;
   if(response.body?.getReader){const reader=response.body.getReader(),chunks=[];let loaded=0;while(true){const part=await reader.read();if(part.done)break;chunks.push(part.value);loaded+=part.value.length;status?.("Downloading Zhang model… "+Math.round(loaded/total*100)+"%")}bytes=new Uint8Array(loaded);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length}}
   else bytes=new Uint8Array(await response.arrayBuffer());
