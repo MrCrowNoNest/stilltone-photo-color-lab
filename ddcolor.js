@@ -90,9 +90,16 @@
     for(let i=0;i<plane;i++){chw[i]=input[i*3];chw[plane+i]=input[i*3+1];chw[2*plane+i]=input[i*3+2];}
     onStatus?.("Analyzing image and predicting colors…");
     const ort=window.ort, inputName=session.inputNames[0], outputName=session.outputNames[0];
+    if (!inputName || !outputName) throw new Error("The downloaded model has no usable input/output tensors.");
     const feeds={}; feeds[inputName]=new ort.Tensor("float32",chw,[1,3,side,side]);
-    const result=await session.run(feeds), ab=result[outputName].data;
-    onStatus?.("Applying predicted colors at full image resolution…");
+    onStatus?.("Running DDColor inference. This can take a little while on a laptop…");
+    const result=await session.run(feeds);
+    const tensor=result[outputName];
+    if (!tensor || !tensor.data || tensor.data.length !== 2*plane) {
+      throw new Error("Unexpected DDColor output. Expected 2 × 512 × 512 color channels.");
+    }
+    const ab=tensor.data;
+    onStatus?.("Applying predicted colors at full resolution…");
     const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height;
     const full=document.createElement("canvas"); full.width=w; full.height=h;
     const fctx=full.getContext("2d",{willReadFrequently:true}); fctx.drawImage(source,0,0,w,h);
@@ -107,6 +114,11 @@
         const a=a0*(1-fy)+a1*fy, b=b0*(1-fy)+b1*fy;
         const i=(y*w+x)*4, lab=rgbToLab(out[i],out[i+1],out[i+2]);
         const rgb=labToRgb(lab[0],a,b); out[i]=rgb[0];out[i+1]=rgb[1];out[i+2]=rgb[2];
+      }
+      // Yield periodically so the browser can paint progress and remain responsive.
+      if (y % 48 === 47) {
+        onStatus?.("Rebuilding full-resolution color… " + Math.round((y+1)/h*100) + "%");
+        await new Promise(resolve => requestAnimationFrame(resolve));
       }
     }
     fctx.putImageData(original,0,0);
