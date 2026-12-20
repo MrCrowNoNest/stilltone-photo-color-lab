@@ -43,7 +43,7 @@
         for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
       } else bytes = new Uint8Array(await response.arrayBuffer());
       onStatus?.("Loading DDColor into browser memory…");
-      return await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+      return await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "basic" });
     })().catch(err => { sessionPromise = null; throw err; });
     return sessionPromise;
   }
