@@ -60,7 +60,7 @@ async function colorize(source,status){
   const sy=(y+.5)*SIDE/h-.5;
   for(let x=0;x<w;x++){
    const sx=(x+.5)*SIDE/w-.5,i=(y*w+x)*4,Lfull=rgbToLab(d[i],d[i+1],d[i+2])[0];
-   const a=sample(ab,plane,sx,sy,0),b=sample(ab,plane,sx,sy,1),rgb=labToRgb(Lfull,a,b);
+   const a=sample(ab,plane,sx,sy,0)*110,b=sample(ab,plane,sx,sy,1)*110,rgb=labToRgb(Lfull,a,b);
    for(let k=0;k<3;k++){const v=clamp(rgb[k],0,1),enc=v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055;d[i+k]=Math.round(255*clamp(enc,0,1))}
   }
   if(y%32===31){status?.("Rebuilding full-resolution photo… "+Math.round((y+1)/h*100)+"%");await new Promise(requestAnimationFrame)}
