@@ -4,7 +4,7 @@
  * The selected photograph remains in the browser.
  */
 (()=>{"use strict";
-const MODEL_URL="https://github.com/clibdev/colorization/releases/download/1.0.0/colorization-eccv-16.onnx";
+const MODEL_URL="./colorization-eccv-16.onnx";
 const ORT_VERSION="1.20.1",ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/ort.min.js",WASM_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/";
 const SIDE=256;
 let ortPromise=null,sessionPromise=null;
