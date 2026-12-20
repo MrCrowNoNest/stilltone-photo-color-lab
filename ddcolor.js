@@ -3,7 +3,7 @@
  * Runs locally in the browser through ONNX Runtime Web (WASM).
  */
 (() => {
-  const MODEL_URL = "https://huggingface.co/edgetools/ddcolor/resolve/main/ddcolor-tiny-fp16.onnx";
+  const MODEL_URL = "./ddcolor-tiny-512-int8.onnx";
   const ORT_VERSION = "1.20.1";
   const ORT_SCRIPT = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/ort.min.js`;
   const ORT_WASM = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
@@ -25,7 +25,7 @@
       const ort = await loadOrt();
       ort.env.wasm.wasmPaths = ORT_WASM;
       ort.env.wasm.numThreads = 1;
-      onStatus?.("Downloading DDColor model (about 130 MB)…");
+      onStatus?.("Downloading DDColor INT8 model (about 108 MB)…");
       const response = await fetch(MODEL_URL);
       if (!response.ok) throw new Error("Model download failed (" + response.status + ").");
       const total = Number(response.headers.get("content-length")) || 0;
