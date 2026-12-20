@@ -80,11 +80,16 @@
     sctx.drawImage(source, 0, 0, side, side);
     const smallData = sctx.getImageData(0,0,side,side).data;
     const input = new Float32Array(3*side*side);
+    let inMin=Infinity,inMax=-Infinity,inSum=0,inChannelMismatch=0;
     for (let i=0,p=0;i<side*side;i++) {
       const lab=rgbToLab(smallData[i*4],smallData[i*4+1],smallData[i*4+2]);
       const gray=labToRgb(lab[0],0,0);
-      input[p++]=gray[0]/255; input[p++]=gray[1]/255; input[p++]=gray[2]/255;
+      const rr=gray[0]/255, gg=gray[1]/255, bb=gray[2]/255;
+      input[p++]=rr; input[p++]=gg; input[p++]=bb;
+      inMin=Math.min(inMin,rr,gg,bb); inMax=Math.max(inMax,rr,gg,bb);
+      inSum+=rr+gg+bb; inChannelMismatch=Math.max(inChannelMismatch,Math.abs(rr-gg),Math.abs(gg-bb));
     }
+    const inputStats={min:inMin,max:inMax,mean:inSum/(3*side*side),channelMismatch:inChannelMismatch};
     // Convert interleaved RGB to the model's NCHW tensor layout.
     const chw = new Float32Array(input.length), plane=side*side;
     for(let i=0;i<plane;i++){chw[i]=input[i*3];chw[plane+i]=input[i*3+1];chw[2*plane+i]=input[i*3+2];}
@@ -99,16 +104,16 @@
       throw new Error("Unexpected DDColor output. Expected 2 × 512 × 512 color channels.");
     }
     const ab=tensor.data;
-    let aMin=Infinity,aMax=-Infinity,bMin=Infinity,bMax=-Infinity,aAbs=0,bAbs=0,aOut=0,bOut=0;
+    let aMin=Infinity,aMax=-Infinity,bMin=Infinity,bMax=-Infinity,aAbs=0,bAbs=0,aSum=0,bSum=0,aSq=0,bSq=0,aOut=0,bOut=0;
     for(let i=0;i<plane;i++){
       const av=ab[i],bv=ab[plane+i];
       if(av<aMin)aMin=av;if(av>aMax)aMax=av;
       if(bv<bMin)bMin=bv;if(bv>bMax)bMax=bv;
-      aAbs+=Math.abs(av);bAbs+=Math.abs(bv);
+      aAbs+=Math.abs(av);bAbs+=Math.abs(bv);aSum+=av;bSum+=bv;aSq+=av*av;bSq+=bv*bv;
       if(Math.abs(av)>127)aOut++;if(Math.abs(bv)>127)bOut++;
     }
-    const stats={aMin,aMax,bMin,bMax,aMeanAbs:aAbs/plane,bMeanAbs:bAbs/plane,aOut,bOut,dims:(tensor.dims||[]).join("×")};
-    onStatus?.("DDColor ("+stats.dims+"): a "+aMin.toFixed(1)+"…"+aMax.toFixed(1)+" avg |"+stats.aMeanAbs.toFixed(1)+"| ("+aOut+" outliers); b "+bMin.toFixed(1)+"…"+bMax.toFixed(1)+" avg |"+stats.bMeanAbs.toFixed(1)+"| ("+bOut+" outliers). Rebuilding…");
+    const stats={aMin,aMax,bMin,bMax,aMeanAbs:aAbs/plane,bMeanAbs:bAbs/plane,aMean:aSum/plane,bMean:bSum/plane,aStd:Math.sqrt(Math.max(0,aSq/plane-(aSum/plane)**2)),bStd:Math.sqrt(Math.max(0,bSq/plane-(bSum/plane)**2)),aOut,bOut,inputStats,dims:(tensor.dims||[]).join("×")};
+    onStatus?.("DDColor ("+stats.dims+"): input "+inputStats.min.toFixed(3)+"…"+inputStats.max.toFixed(3)+" mean "+inputStats.mean.toFixed(3)+" grayΔ "+inputStats.channelMismatch.toFixed(5)+"; a "+aMin.toFixed(1)+"…"+aMax.toFixed(1)+" mean "+stats.aMean.toFixed(1)+" SD "+stats.aStd.toFixed(1)+" avg |"+stats.aMeanAbs.toFixed(1)+"|; b "+bMin.toFixed(1)+"…"+bMax.toFixed(1)+" mean "+stats.bMean.toFixed(1)+" SD "+stats.bStd.toFixed(1)+" avg |"+stats.bMeanAbs.toFixed(1)+"|. Rebuilding…");
     const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height;
     const full=document.createElement("canvas"); full.width=w; full.height=h;
     const fctx=full.getContext("2d",{willReadFrequently:true}); fctx.drawImage(source,0,0,w,h);
