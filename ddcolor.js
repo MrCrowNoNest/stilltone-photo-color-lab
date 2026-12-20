@@ -1,0 +1,116 @@
+/* Stilltone DDColor browser inference.
+ * Model: edgetools/ddcolor, Apache-2.0; upstream piddnad/DDColor.
+ * Runs locally in the browser through ONNX Runtime Web (WASM).
+ */
+(() => {
+  const MODEL_URL = "https://huggingface.co/edgetools/ddcolor/resolve/main/ddcolor-tiny-fp16.onnx";
+  const ORT_VERSION = "1.20.1";
+  const ORT_SCRIPT = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/ort.min.js`;
+  const ORT_WASM = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+  let ortPromise, sessionPromise;
+
+  function loadOrt() {
+    if (window.ort) return Promise.resolve(window.ort);
+    if (!ortPromise) ortPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = ORT_SCRIPT;
+      script.onload = () => { if (window.ort) resolve(window.ort); else reject(new Error("ONNX Runtime did not initialize.")); };
+      script.onerror = () => reject(new Error("Could not load ONNX Runtime. Check your internet connection and refresh."));
+      document.head.appendChild(script);
+    });
+    return ortPromise;
+  }
+  async function getSession(onStatus) {
+    if (!sessionPromise) sessionPromise = (async () => {
+      const ort = await loadOrt();
+      ort.env.wasm.wasmPaths = ORT_WASM;
+      ort.env.wasm.numThreads = 1;
+      onStatus?.("Downloading DDColor model (about 130 MB)…");
+      const response = await fetch(MODEL_URL);
+      if (!response.ok) throw new Error("Model download failed (" + response.status + ").");
+      const total = Number(response.headers.get("content-length")) || 0;
+      let bytes, loaded = 0;
+      if (response.body && response.body.getReader) {
+        const reader = response.body.getReader(), chunks = [];
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          chunks.push(part.value); loaded += part.value.length;
+          if (total) onStatus?.("Downloading DDColor model… " + Math.round(loaded / total * 100) + "%");
+        }
+        bytes = new Uint8Array(loaded);
+        let offset = 0;
+        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+      } else bytes = new Uint8Array(await response.arrayBuffer());
+      onStatus?.("Loading DDColor into browser memory…");
+      return await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+    })().catch(err => { sessionPromise = null; throw err; });
+    return sessionPromise;
+  }
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  function rgbToLab(r8, g8, b8) {
+    let r=r8/255, g=g8/255, b=b8/255;
+    r=r<=0.04045?r/12.92:Math.pow((r+0.055)/1.055,2.4);
+    g=g<=0.04045?g/12.92:Math.pow((g+0.055)/1.055,2.4);
+    b=b<=0.04045?b/12.92:Math.pow((b+0.055)/1.055,2.4);
+    const x=(r*0.4124564+g*0.3575761+b*0.1804375)/0.95047;
+    const y=(r*0.2126729+g*0.7151522+b*0.0721750);
+    const z=(r*0.0193339+g*0.1191920+b*0.9503041)/1.08883;
+    const f=t=>t>0.008856451679?Math.cbrt(t):7.787037037*t+16/116;
+    const fx=f(x), fy=f(y), fz=f(z);
+    return [116*fy-16,500*(fx-fy),200*(fy-fz)];
+  }
+  function labToRgb(L, a, b) {
+    const fy=(L+16)/116, fx=fy+a/500, fz=fy-b/200;
+    const inv=t=>{const t3=t*t*t;return t3>0.008856451679?t3:(t-16/116)/7.787037037;};
+    const x=0.95047*inv(fx), y=inv(fy), z=1.08883*inv(fz);
+    let r=x*3.2404542+y*-1.5371385+z*-0.4985314;
+    let g=x*-0.9692660+y*1.8760108+z*0.0415560;
+    let bl=x*0.0556434+y*-0.2040259+z*1.0572252;
+    const enc=t=>255*clamp(t<=0.0031308?12.92*t:1.055*Math.pow(Math.max(0,t),1/2.4)-0.055,0,1);
+    return [enc(r),enc(g),enc(bl)];
+  }
+
+  async function colorize(source, onStatus) {
+    const session = await getSession(onStatus);
+    const side = 512, small = document.createElement("canvas");
+    small.width = side; small.height = side;
+    const sctx = small.getContext("2d", { willReadFrequently: true });
+    sctx.drawImage(source, 0, 0, side, side);
+    const smallData = sctx.getImageData(0,0,side,side).data;
+    const input = new Float32Array(3*side*side);
+    for (let i=0,p=0;i<side*side;i++) {
+      const lab=rgbToLab(smallData[i*4],smallData[i*4+1],smallData[i*4+2]);
+      const gray=labToRgb(lab[0],0,0);
+      input[p++]=gray[0]/255; input[p++]=gray[1]/255; input[p++]=gray[2]/255;
+    }
+    // Convert interleaved RGB to the model's NCHW tensor layout.
+    const chw = new Float32Array(input.length), plane=side*side;
+    for(let i=0;i<plane;i++){chw[i]=input[i*3];chw[plane+i]=input[i*3+1];chw[2*plane+i]=input[i*3+2];}
+    onStatus?.("Analyzing image and predicting colors…");
+    const ort=window.ort, inputName=session.inputNames[0], outputName=session.outputNames[0];
+    const feeds={}; feeds[inputName]=new ort.Tensor("float32",chw,[1,3,side,side]);
+    const result=await session.run(feeds), ab=result[outputName].data;
+    onStatus?.("Applying predicted colors at full image resolution…");
+    const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height;
+    const full=document.createElement("canvas"); full.width=w; full.height=h;
+    const fctx=full.getContext("2d",{willReadFrequently:true}); fctx.drawImage(source,0,0,w,h);
+    const original=fctx.getImageData(0,0,w,h), out=original.data;
+    for(let y=0;y<h;y++){
+      const sy=(y+0.5)*side/h-0.5, y0=clamp(Math.floor(sy),0,side-1), y1=Math.min(side-1,y0+1), fy=clamp(sy-y0,0,1);
+      for(let x=0;x<w;x++){
+        const sx=(x+0.5)*side/w-0.5, x0=clamp(Math.floor(sx),0,side-1), x1=Math.min(side-1,x0+1), fx=clamp(sx-x0,0,1);
+        const p00=y0*side+x0,p10=y0*side+x1,p01=y1*side+x0,p11=y1*side+x1;
+        const a0=ab[p00]*(1-fx)+ab[p10]*fx, a1=ab[p01]*(1-fx)+ab[p11]*fx;
+        const b0=ab[plane+p00]*(1-fx)+ab[plane+p10]*fx, b1=ab[plane+p01]*(1-fx)+ab[plane+p11]*fx;
+        const a=a0*(1-fy)+a1*fy, b=b0*(1-fy)+b1*fy;
+        const i=(y*w+x)*4, lab=rgbToLab(out[i],out[i+1],out[i+2]);
+        const rgb=labToRgb(lab[0],a,b); out[i]=rgb[0];out[i+1]=rgb[1];out[i+2]=rgb[2];
+      }
+    }
+    fctx.putImageData(original,0,0);
+    return full;
+  }
+  window.StilltoneDDColor = { colorize };
+})();
