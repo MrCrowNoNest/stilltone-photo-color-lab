@@ -99,7 +99,10 @@
       throw new Error("Unexpected DDColor output. Expected 2 × 512 × 512 color channels.");
     }
     const ab=tensor.data;
-    onStatus?.("Applying predicted colors at full resolution…");
+    let aMin=Infinity,aMax=-Infinity,bMin=Infinity,bMax=-Infinity,aAbs=0,bAbs=0;
+    for(let i=0;i<plane;i++){const av=ab[i],bv=ab[plane+i];if(av<aMin)aMin=av;if(av>aMax)aMax=av;if(bv<bMin)bMin=bv;if(bv>bMax)bMax=bv;aAbs+=Math.abs(av);bAbs+=Math.abs(bv);}
+    const stats={aMin,aMax,bMin,bMax,aMeanAbs:aAbs/plane,bMeanAbs:bAbs/plane,dims:(tensor.dims||[]).join("×")};
+    onStatus?.("Model output checked ("+stats.dims+"): a "+aMin.toFixed(1)+"…"+aMax.toFixed(1)+", b "+bMin.toFixed(1)+"…"+bMax.toFixed(1)+". Rebuilding photo…");
     const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height;
     const full=document.createElement("canvas"); full.width=w; full.height=h;
     const fctx=full.getContext("2d",{willReadFrequently:true}); fctx.drawImage(source,0,0,w,h);
@@ -122,6 +125,7 @@
       }
     }
     fctx.putImageData(original,0,0);
+    full.ddcolorStats=stats;
     return full;
   }
   window.StilltoneDDColor = { colorize };
