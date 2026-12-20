@@ -47,7 +47,7 @@ async function colorize(source,status){
  const inputCanvas=document.createElement("canvas");inputCanvas.width=inputCanvas.height=SIDE;
  const ictx=inputCanvas.getContext("2d",{willReadFrequently:true});ictx.drawImage(source,0,0,SIDE,SIDE);
  const px=ictx.getImageData(0,0,SIDE,SIDE).data,L=new Float32Array(SIDE*SIDE);
- for(let i=0;i<L.length;i++)L[i]=(rgbToLab(px[i*4],px[i*4+1],px[i*4+2])[0]-50)/100;
+ for(let i=0;i<L.length;i++)L[i]=rgbToLab(px[i*4],px[i*4+1],px[i*4+2])[0];
  status?.("Predicting color with Zhang ECCV16…");
  const tensor=new window.ort.Tensor("float32",L,[1,1,SIDE,SIDE]);
  const result=await sess.run({input:tensor}),out=result.output;
