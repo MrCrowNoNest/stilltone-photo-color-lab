@@ -4,7 +4,7 @@ An open-source experiment in browser-based colorization and restoration of user-
 
 ## Current prototype
 - Local image selection and preview (the selected photograph is not uploaded).
-- Four experimental looks, now applied to the DDColor result when inference has been run.
+- Four experimental finishing looks, applied to the selected colorization result when inference has been run.
 - Brightness, contrast, and hue adjustments.
 - Full-resolution PNG export at the original image dimensions.
 - Optional in-browser Zhang ECCV16 colorization through ONNX Runtime Web (WASM).
