@@ -1,10 +1,10 @@
-/* Zhang et al. ECCV 2016 colorizer — browser ONNX inference.
+/* Zhang et al. SIGGRAPH 2017 colorizer — browser ONNX inference.
  * Upstream architecture/weights: richzhang/colorization (BSD-2-Clause).
  * ONNX conversion: clibdev/colorization release 1.0.0.
  * The selected photograph remains in the browser.
  */
 (()=>{"use strict";
-const MODEL_URL="./colorization-eccv-16.onnx";
+const MODEL_URL="./colorization-siggraph-17.onnx";
 const ORT_VERSION="1.20.1",ORT_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/ort.min.js",WASM_URL="https://cdn.jsdelivr.net/npm/onnxruntime-web@"+ORT_VERSION+"/dist/";
 const SIDE=256;
 let ortPromise=null,sessionPromise=null;
@@ -13,7 +13,7 @@ function loadOrt(){if(window.ort)return Promise.resolve(window.ort);if(!ortPromi
 async function getSession(status){
  if(!sessionPromise)sessionPromise=(async()=>{
   const ort=await loadOrt();ort.env.wasm.wasmPaths=WASM_URL;ort.env.wasm.numThreads=1;
-  status?.("Downloading Zhang ECCV16 model (about 129 MB)…");
+  status?.("Downloading Zhang SIGGRAPH17 model (about 129 MB)…");
   const response=await fetch(MODEL_URL);if(!response.ok)throw Error("Model download failed ("+response.status+").");
   const total=Number(response.headers.get("content-length"))||128964624;let bytes;
   if(response.body?.getReader){const reader=response.body.getReader(),chunks=[];let loaded=0;while(true){const part=await reader.read();if(part.done)break;chunks.push(part.value);loaded+=part.value.length;status?.("Downloading Zhang model… "+Math.round(loaded/total*100)+"%")}bytes=new Uint8Array(loaded);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length}}
@@ -48,19 +48,16 @@ async function colorize(source,status){
  const ictx=inputCanvas.getContext("2d",{willReadFrequently:true});ictx.drawImage(source,0,0,SIDE,SIDE);
  const px=ictx.getImageData(0,0,SIDE,SIDE).data,L=new Float32Array(SIDE*SIDE);
  for(let i=0;i<L.length;i++)L[i]=rgbToLab(px[i*4],px[i*4+1],px[i*4+2])[0];
- status?.("Predicting color with Zhang ECCV16…");
+ status?.("Predicting color with Zhang SIGGRAPH17…");
  const tensor=new window.ort.Tensor("float32",L,[1,1,SIDE,SIDE]);
  const result=await sess.run({input:tensor}),out=result.output;
  if(!out?.data||out.data.length!==2*SIDE*SIDE)throw Error("Unexpected Zhang model output tensor.");
  const ab=out.data,plane=SIDE*SIDE;
- // Partially neutralize ECCV16's frame-wide warm bias, then gently expand local chroma.
+ // Preserve SIGGRAPH17's native prediction; no global sepia/bias correction.
  const rawA=ab.subarray(0,plane),rawB=ab.subarray(plane);
  const rawStats={a:measure(rawA),b:measure(rawB)};
- const biasA=rawStats.a.mean,biasB=rawStats.b.mean;
- const BALANCE=0.75,CHROMA=1.25;
- const correctedA=new Float32Array(plane),correctedB=new Float32Array(plane);
- for(let i=0;i<plane;i++){correctedA[i]=(rawA[i]-biasA*BALANCE)*CHROMA;correctedB[i]=(rawB[i]-biasB*BALANCE)*CHROMA;}
- const correctedStats={a:measure(correctedA),b:measure(correctedB)};
+ const correctedA=rawA,correctedB=rawB;
+ const correctedStats=rawStats;
  const full=document.createElement("canvas");full.width=w;full.height=h;
  const ctx=full.getContext("2d",{willReadFrequently:true});ctx.drawImage(source,0,0,w,h);
  const image=ctx.getImageData(0,0,w,h),d=image.data;
@@ -74,7 +71,7 @@ async function colorize(source,status){
   if(y%32===31){status?.("Rebuilding full-resolution photo… "+Math.round((y+1)/h*100)+"%");await new Promise(requestAnimationFrame)}
  }
  ctx.putImageData(image,0,0);
- full.zhangStats={a:rawStats.a,b:rawStats.b,corrected:correctedStats,correction:{globalBiasRemoval:BALANCE,chromaBoost:CHROMA,biasA:+biasA.toFixed(2),biasB:+biasB.toFixed(2)},inputName:sess.inputNames[0],outputName:sess.outputNames[0],outputShape:out.dims};
+ full.zhangStats={a:rawStats.a,b:rawStats.b,corrected:correctedStats,correction:"none (native model output)",inputName:sess.inputNames[0],outputName:sess.outputNames[0],outputShape:out.dims};
  return full;
 }
 window.StilltoneZhang={colorize};
