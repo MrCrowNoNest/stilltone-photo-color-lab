@@ -22,7 +22,7 @@ footer{max-width:1120px;margin:24px auto 45px;padding:0 22px;color:#858e85;font-
 <header><div class="brand">still<span>tone</span></div><small>Photo color lab · private by design</small></header>
 <main>
 <section class="intro"><div class="tag">An experimental restoration workbench</div><h1>Bring the past into color.</h1><p>Explore four starting looks for a monochrome photograph, fine-tune the result, and save a full-resolution copy. Your image stays in this browser.</p></section>
-<div class="notice"><strong>Prototype note:</strong> These four looks are experimental tone-mapping previews, not AI color predictions. The local AI colorization engine is a next development step; this demo does not upload your photo.</div>
+<div class="notice"><strong>Prototype note:</strong> The four looks are finishing treatments. Optional DDColor-tiny inference now runs locally in your browser after its first model download. Color guesses are plausible, not historically verified; your photo is not uploaded.</div>
 <div class="workspace">
 <section class="panel"><h2>01 / Your photograph</h2><div class="upload"><input id="file" type="file" accept="image/*"><p style="font-size:12px;margin-top:8px">Choose a photo from your device. JPG, PNG, WebP.</p><div class="upload-status" id="uploadStatus" role="status" aria-live="polite">No photo selected yet.</div><div class="progress-track" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div></div><div class="preview" id="preview"><div class="placeholder">Your photograph will appear here.</div></div><div class="actions"><button id="reset" disabled>Reset adjustments</button></div></section>
 <section class="panel"><h2>02 / Choose a color direction</h2><div class="variants" id="variants">
