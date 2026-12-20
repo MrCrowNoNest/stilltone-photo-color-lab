@@ -24,15 +24,15 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Assemble site and fetch open-source Zhang model
+      - name: Assemble site and fetch quantized open-source DDColor model
         run: |
           mkdir -p _site
           rsync -a --exclude='.git' --exclude='.github' --exclude='_site' ./ _site/
           curl --fail --location --retry 3 --retry-delay 2 \
-            "https://github.com/clibdev/colorization/releases/download/1.0.0/colorization-eccv-16.onnx" \
-            --output _site/colorization-eccv-16.onnx
-          echo "b4a4cecae9e84e776d665e85774815b0bb43de382813b02fb13144f8fd5d6c83  _site/colorization-eccv-16.onnx" | sha256sum --check
-          ls -lh _site/colorization-eccv-16.onnx
+            "https://huggingface.co/toolsmonk/ddcolor-tiny/resolve/main/ddcolor_tiny_512_int8.onnx" \
+            --output _site/ddcolor-tiny-512-int8.onnx
+          echo "e983347272b8e218edc974a0af2bd66f53b73212abb800e103c64806e4c14a14  _site/ddcolor-tiny-512-int8.onnx" | sha256sum --check
+          ls -lh _site/ddcolor-tiny-512-int8.onnx
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
