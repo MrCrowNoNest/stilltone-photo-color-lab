@@ -35,8 +35,8 @@ jobs:
           ls -lh _site/ddcolor-tiny-512-int8.onnx
       - name: Fetch and verify Zhang SIGGRAPH17 ONNX model
         run: |
-          curl --fail --location --retry 3 --retry-delay 2 \\
-            "https://github.com/clibdev/colorization/releases/download/1.0.0/colorization-siggraph-17.onnx" \\
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "https://github.com/clibdev/colorization/releases/download/1.0.0/colorization-siggraph-17.onnx" \
             --output _site/colorization-siggraph-17.onnx
           echo "7db825910668ee321327d2e6b446e57cbc9c066e196e8be0e152bf76e1206eb7  _site/colorization-siggraph-17.onnx" | sha256sum --check
           ls -lh _site/colorization-siggraph-17.onnx
