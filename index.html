@@ -26,7 +26,7 @@ footer{max-width:1120px;margin:24px auto 45px;padding:0 22px;color:#858e85;font-
 <div class="workspace">
 <section class="panel"><h2>01 / Your photograph</h2><div class="upload"><input id="file" type="file" accept="image/*"><p style="font-size:12px;margin-top:8px">Choose a photo from your device. JPG, PNG, WebP.</p><div class="upload-status" id="uploadStatus" role="status" aria-live="polite">No photo selected yet.</div><div class="progress-track" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div></div><div class="preview" id="preview"><div class="placeholder">Your photograph will appear here.</div></div><div class="actions"><button id="reset" disabled>Reset adjustments</button></div></section>
 <section class="panel"><h2>02 / Choose a color direction</h2><div class="variants" id="variants">
-<button class="variant active" data-mode="natural"><canvas></canvas><strong>Natural warmth</strong><small>Soft, balanced tones</small></button>
+<button class="variant active" data-mode="natural"><canvas></canvas><strong>Model output</strong><small>Unmodified AI color guess</small></button>
 <button class="variant" data-mode="vintage"><canvas></canvas><strong>Vintage print</strong><small>Warm archival feel</small></button>
 <button class="variant" data-mode="cool"><canvas></canvas><strong>Cool daylight</strong><small>Cooler shadows</small></button>
 <button class="variant" data-mode="vivid"><canvas></canvas><strong>Vivid color</strong><small>Stronger color separation</small></button>
@@ -43,7 +43,7 @@ footer{max-width:1120px;margin:24px auto 45px;padding:0 22px;color:#858e85;font-
 <script>
 const fileInput=document.getElementById('file'),preview=document.getElementById('preview'),download=document.getElementById('download');
 const sliders=['brightness','contrast','hue'];let source=null,colorizedSource=null,mode='natural',selectedCanvas=null,previewCanvas=null,sourceW=0,sourceH=0;
-const configs={natural:{warm:0.14,cool:0.05,sat:1.02},vintage:{warm:.28,cool:.015,sat:.78},cool:{warm:.025,cool:.24,sat:.95},vivid:{warm:.12,cool:.10,sat:1.35}};
+const configs={natural:{warm:0,cool:0,sat:1},vintage:{warm:.28,cool:.015,sat:.78},cool:{warm:.025,cool:.24,sat:.95},vivid:{warm:.12,cool:.10,sat:1.35}};
 function rgbToHsl(r,g,b){
   r/=255;g/=255;b/=255;const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
   let h=0,s=0,l=(max+min)/2;
