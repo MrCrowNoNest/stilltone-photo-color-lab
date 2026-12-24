@@ -71,7 +71,7 @@ async function colorize(source,status){
   if(y%32===31){status?.("Rebuilding full-resolution photo… "+Math.round((y+1)/h*100)+"%");await new Promise(requestAnimationFrame)}
  }
  ctx.putImageData(image,0,0);
- full.zhangStats={a:rawStats.a,b:rawStats.b,corrected:correctedStats,correction:"none (native model output)",inputName:sess.inputNames[0],outputName:sess.outputNames[0],outputShape:out.dims};
+ full.zhangStats={inputL:measure(L),a:rawStats.a,b:rawStats.b,corrected:correctedStats,correction:"none (native model output)",inputName:sess.inputNames[0],outputName:sess.outputNames[0],outputShape:out.dims};
  return full;
 }
 window.StilltoneZhang={colorize};
